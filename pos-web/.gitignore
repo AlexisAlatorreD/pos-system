@@ -1,0 +1,37 @@
+# dependencies
+/node_modules
+
+# build
+/dist
+/.angular
+/out-tsc
+
+# env
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+
+# cache
+.cache/
+
+# testing
+/coverage
+
+# IDE
+.vscode/
+.idea/
+
+# system
+.DS_Store
+Thumbs.db
+
+# angular
+.angular/cache
+
+# firebase/vercel/netlify
+.vercel/
+.netlify/
+.firebase/

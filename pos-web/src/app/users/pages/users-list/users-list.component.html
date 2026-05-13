@@ -1,0 +1,168 @@
+<p-toast />
+<p-confirmDialog />
+
+<div class="p-4">
+
+  <!-- Cabecera -->
+  <div class="flex items-center justify-between mb-4">
+    <div>
+      <h2 class="text-2xl font-medium text-gray-800">Usuarios</h2>
+      <p class="text-sm text-gray-500 mt-1">{{ total() }} usuarios registrados</p>
+    </div>
+    <p-button
+      label="Nuevo usuario"
+      icon="pi pi-plus"
+      (onClick)="openCreate()" />
+  </div>
+
+  <!-- Filtros -->
+  <div class="flex gap-3 mb-4">
+    <span class="p-input-icon-left flex-1">
+      <i class="pi pi-search"></i>
+      <input
+        pInputText
+        placeholder="Buscar por nombre o email..."
+        [value]="searchTerm"
+        (input)="onSearch($any($event.target).value)"
+        class="w-full" />
+    </span>
+
+    <p-select
+      [options]="filterRoleOptions"
+      [(ngModel)]="selectedRole"
+      placeholder="Rol"
+      (onChange)="loadUsers()"
+      [style]="{ width: '160px' }" />
+  </div>
+
+  <!-- Tabla -->
+  <p-table
+    [value]="users()"
+    [loading]="loading()"
+    [paginator]="true"
+    [rows]="limit"
+    [totalRecords]="total()"
+    [lazy]="true"
+    (onLazyLoad)="onPageChange($event)"
+    [rowsPerPageOptions]="[10, 25, 50]"
+    styleClass="p-datatable-sm p-datatable-striped"
+    responsiveLayout="scroll">
+
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Nombre</th>
+        <th>Email</th>
+        <th>Rol</th>
+        <th>Estado</th>
+        <th>Creado</th>
+        <th class="w-32">Acciones</th>
+      </tr>
+    </ng-template>
+
+    <ng-template pTemplate="body" let-user>
+      <tr>
+        <td class="font-medium">{{ user.name }}</td>
+        <td class="text-gray-600">{{ user.email }}</td>
+        <td>
+          <p-tag
+            [value]="user.role"
+            [severity]="getRoleSeverity(user.role)" />
+        </td>
+        <td>
+          <p-tag
+            [value]="user.isActive ? 'Activo' : 'Inactivo'"
+            [severity]="user.isActive ? 'success' : 'secondary'" />
+        </td>
+        <td class="text-sm text-gray-500">
+          {{ user.createdAt | date: 'dd/MM/yyyy' }}
+        </td>
+        <td>
+          <div class="flex gap-1">
+            <p-button
+              icon="pi pi-pencil"
+              [text]="true"
+              size="small"
+              severity="info"
+              (onClick)="openEdit(user)"
+              pTooltip="Editar" />
+            <p-button
+              [icon]="user.isActive ? 'pi pi-lock' : 'pi pi-unlock'"
+              [text]="true"
+              size="small"
+              [severity]="user.isActive ? 'warn' : 'success'"
+              (onClick)="toggleStatus(user)"
+              [pTooltip]="user.isActive ? 'Desactivar' : 'Activar'" />
+            <p-button
+              icon="pi pi-trash"
+              [text]="true"
+              size="small"
+              severity="danger"
+              (onClick)="confirmDelete(user)"
+              pTooltip="Eliminar" />
+          </div>
+        </td>
+      </tr>
+    </ng-template>
+
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="6" class="text-center text-gray-400 py-8">
+          No se encontraron usuarios
+        </td>
+      </tr>
+    </ng-template>
+
+  </p-table>
+</div>
+
+<!-- Modal crear / editar -->
+<p-dialog
+  [header]="editingUser() ? 'Editar usuario' : 'Nuevo usuario'"
+  [(visible)]="showDialog"
+  [modal]="true"
+  [style]="{ width: '480px' }"
+  [draggable]="false">
+
+  <form [formGroup]="form" class="flex flex-col gap-4 pt-2">
+
+    <div class="flex flex-col gap-1">
+      <label class="text-sm font-medium">Nombre</label>
+      <input pInputText formControlName="name" placeholder="Nombre completo" />
+    </div>
+
+    <div class="flex flex-col gap-1">
+      <label class="text-sm font-medium">Email</label>
+      <input pInputText formControlName="email" type="email" placeholder="correo@ejemplo.com" />
+    </div>
+
+    @if (!editingUser()) {
+      <div class="flex flex-col gap-1">
+        <label class="text-sm font-medium">Contraseña</label>
+        <input pInputText formControlName="password" type="password" placeholder="Mínimo 6 caracteres" />
+      </div>
+    }
+
+    <div class="flex flex-col gap-1">
+      <label class="text-sm font-medium">Rol</label>
+      <p-select
+        formControlName="role"
+        [options]="roleOptions"
+        placeholder="Seleccionar rol"
+        class="w-full" />
+    </div>
+
+  </form>
+
+  <ng-template pTemplate="footer">
+    <p-button
+      label="Cancelar"
+      [text]="true"
+      severity="secondary"
+      (onClick)="showDialog.set(false)" />
+    <p-button
+      [label]="editingUser() ? 'Actualizar' : 'Crear'"
+      [loading]="dialogLoading()"
+      [disabled]="form.invalid"
+      (onClick)="saveUser()" />
+  </ng-template>
+</p-dialog>

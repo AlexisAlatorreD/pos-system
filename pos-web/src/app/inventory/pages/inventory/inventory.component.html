@@ -1,0 +1,254 @@
+<p-toast />
+
+<div class="p-4">
+
+    <!-- Cabecera -->
+    <div class="flex items-center justify-between mb-4">
+        <div>
+            <h2 class="text-2xl font-medium text-gray-800">Inventario</h2>
+            <p class="text-sm text-gray-500 mt-1">Control de movimientos y stock</p>
+        </div>
+        <p-button label="Registrar movimiento" icon="pi pi-plus" (onClick)="openDialog()" />
+    </div>
+
+    <!-- Tabs -->
+    <p-tabs [(value)]="activeTab">
+        <!-- Tab 1: Movimientos -->
+        <p-tablist>
+            <p-tab [value]="0">Movimientos</p-tab>
+            <p-tab [value]="1">Stock actual</p-tab>
+            <p-tab [value]="2">Kardex</p-tab>
+        </p-tablist>
+        <p-tabpanels>
+            <p-tabpanel [value]="0">
+                <!-- Filtros -->
+                <div class="flex flex-wrap gap-3 mb-4">
+                    <p-select [options]="filterTypeOptions" [(ngModel)]="filterType" (onChange)="loadMovements()"
+                        [style]="{ width: '180px' }" />
+
+                    <input pInputText type="date" [(ngModel)]="filterDateFrom" (change)="loadMovements()"
+                        placeholder="Desde" class="border rounded px-3 py-2 text-sm" />
+
+                    <input pInputText type="date" [(ngModel)]="filterDateTo" (change)="loadMovements()"
+                        placeholder="Hasta" class="border rounded px-3 py-2 text-sm" />
+
+                    <p-button icon="pi pi-refresh" [text]="true" severity="secondary" (onClick)="loadMovements()"
+                        pTooltip="Actualizar" />
+                </div>
+
+                <p-table [value]="movements()" [loading]="loading()" [paginator]="true" [rows]="limit"
+                    [totalRecords]="total()" [lazy]="true" (onLazyLoad)="onPageChange($event)"
+                    [rowsPerPageOptions]="[20, 50, 100]" styleClass="p-datatable-sm p-datatable-striped"
+                    responsiveLayout="scroll">
+
+                    <ng-template pTemplate="header">
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Producto</th>
+                            <th>Tipo</th>
+                            <th class="text-right">Cantidad</th>
+                            <th>Razón</th>
+                            <th>Registrado por</th>
+                        </tr>
+                    </ng-template>
+
+                    <ng-template pTemplate="body" let-mov>
+                        <tr>
+                            <td class="text-sm text-gray-500 whitespace-nowrap">
+                                {{ mov.createdAt | date:'dd/MM/yyyy HH:mm' }}
+                            </td>
+                            <td class="font-medium">{{ mov.product?.name }}</td>
+                            <td>
+                                <p-tag [value]="mov.type === 'IN' ? 'Entrada' : 'Salida'"
+                                    [severity]="mov.type === 'IN' ? 'success' : 'warn'" />
+                            </td>
+                            <td class="text-right font-mono">
+                                <span [class]="mov.type === 'IN' ? 'text-green-600' : 'text-orange-500'">
+                                    {{ mov.type === 'IN' ? '+' : '-' }}{{ mov.quantity }}
+                                </span>
+                            </td>
+                            <td class="text-sm text-gray-500">{{ mov.reason || '—' }}</td>
+                            <td class="text-sm text-gray-500">{{ mov.user?.name || '—' }}</td>
+                        </tr>
+                    </ng-template>
+
+                    <ng-template pTemplate="emptymessage">
+                        <tr>
+                            <td colspan="6" class="text-center text-gray-400 py-8">
+                                No hay movimientos registrados
+                            </td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+            </p-tabpanel>
+            <p-tabpanel [value]="1">
+                @if (summary()) {
+                <!-- Cards resumen -->
+                <div class="grid grid-cols-3 gap-4 mb-6">
+                    <div class="bg-white rounded-xl border border-gray-100 p-5">
+                        <p class="text-sm text-gray-500">Total productos</p>
+                        <p class="text-3xl font-semibold text-gray-800 mt-1">
+                            {{ summary()!.totalProducts }}
+                        </p>
+                    </div>
+                    <div class="bg-amber-50 rounded-xl border border-amber-100 p-5">
+                        <p class="text-sm text-amber-600">Stock bajo (≤10)</p>
+                        <p class="text-3xl font-semibold text-amber-700 mt-1">
+                            {{ summary()!.lowStockProducts }}
+                        </p>
+                    </div>
+                    <div class="bg-red-50 rounded-xl border border-red-100 p-5">
+                        <p class="text-sm text-red-500">Sin stock</p>
+                        <p class="text-3xl font-semibold text-red-600 mt-1">
+                            {{ summary()!.outOfStockProducts }}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Tabla stock -->
+                <p-table [value]="summary()!.products" styleClass="p-datatable-sm p-datatable-striped"
+                    responsiveLayout="scroll" selectionMode="single" [selection]="selectedProduct()"
+                    (selectionChange)="selectedProduct.set($event)">
+
+                    <ng-template pTemplate="header">
+                        <tr>
+                            <th>Producto</th>
+                            <th>Categoría</th>
+                            <th class="text-right">Precio</th>
+                            <th class="text-center">Stock</th>
+                            <th class="w-24">Kardex</th>
+                        </tr>
+                    </ng-template>
+
+                    <ng-template pTemplate="body" let-product>
+                        <tr [pSelectableRow]="product">
+                            <td class="font-medium">{{ product.name }}</td>
+                            <td>
+                                <p-tag [value]="product.category?.name" severity="info" />
+                            </td>
+                            <td class="text-right">
+                                {{ product.price | currency:'MXN':'symbol-narrow' }}
+                            </td>
+                            <td class="text-center">
+                                <p-tag [value]="product.stock.toString()"
+                                    [severity]="getStockSeverity(product.stock)" />
+                            </td>
+                            <td>
+                                <p-button icon="pi pi-list" [text]="true" size="small" severity="info"
+                                    (onClick)="loadKardex(product)" pTooltip="Ver kardex" />
+                            </td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+                }
+            </p-tabpanel>
+            <p-tabpanel [value]="2">
+                @if (!selectedProduct()) {
+                <div class="text-center text-gray-400 py-16">
+                    <i class="pi pi-list text-4xl mb-3 block"></i>
+                    <p>Selecciona un producto desde la pestaña <strong>Stock actual</strong></p>
+                </div>
+                }
+
+                @if (loadingKardex()) {
+                <div class="text-center py-12">
+                    <i class="pi pi-spin pi-spinner text-3xl text-gray-400"></i>
+                </div>
+                }
+
+                @if (kardex() && !loadingKardex()) {
+                <div class="mb-4 flex items-center justify-between">
+                    <div>
+                        <h3 class="font-semibold text-gray-800 text-lg">
+                            {{ kardex()!.product.name }}
+                        </h3>
+                        <p class="text-sm text-gray-500">
+                            Stock actual:
+                            <strong>{{ kardex()!.currentStock }} unidades</strong>
+                        </p>
+                    </div>
+                </div>
+
+                <p-table [value]="kardex()!.movements" styleClass="p-datatable-sm p-datatable-striped"
+                    responsiveLayout="scroll">
+
+                    <ng-template pTemplate="header">
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Tipo</th>
+                            <th class="text-right">Cantidad</th>
+                            <th class="text-right">Stock anterior</th>
+                            <th class="text-right">Stock resultante</th>
+                            <th>Razón</th>
+                        </tr>
+                    </ng-template>
+
+                    <ng-template pTemplate="body" let-entry>
+                        <tr>
+                            <td class="text-sm text-gray-500 whitespace-nowrap">
+                                {{ entry.date | date:'dd/MM/yyyy HH:mm' }}
+                            </td>
+                            <td>
+                                <p-tag [value]="entry.type === 'IN' ? 'Entrada' : 'Salida'"
+                                    [severity]="entry.type === 'IN' ? 'success' : 'warn'" />
+                            </td>
+                            <td class="text-right font-mono">
+                                <span [class]="entry.type === 'IN' ? 'text-green-600' : 'text-orange-500'">
+                                    {{ entry.type === 'IN' ? '+' : '-' }}{{ entry.quantity }}
+                                </span>
+                            </td>
+                            <td class="text-right text-gray-500">{{ entry.stockBefore }}</td>
+                            <td class="text-right font-semibold">{{ entry.stockAfter }}</td>
+                            <td class="text-sm text-gray-500">{{ entry.reason }}</td>
+                        </tr>
+                    </ng-template>
+
+                    <ng-template pTemplate="emptymessage">
+                        <tr>
+                            <td colspan="6" class="text-center text-gray-400 py-8">
+                                Sin movimientos registrados
+                            </td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+                }
+            </p-tabpanel>
+        </p-tabpanels>
+    </p-tabs>
+</div>
+
+<!-- Modal nuevo movimiento -->
+<p-dialog header="Registrar movimiento" [(visible)]="showDialog" [modal]="true" [style]="{ width: '480px' }"
+    [draggable]="false">
+
+    <form [formGroup]="form" class="flex flex-col gap-4 pt-2">
+
+        <div class="flex flex-col gap-1">
+            <label class="text-sm font-medium">Producto *</label>
+            <p-select formControlName="productId" [options]="productOptions" placeholder="Seleccionar producto"
+                [filter]="true" filterPlaceholder="Buscar..." class="w-full" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+            <div class="flex flex-col gap-1">
+                <label class="text-sm font-medium">Tipo *</label>
+                <p-select formControlName="type" [options]="typeOptions" class="w-full" />
+            </div>
+            <div class="flex flex-col gap-1">
+                <label class="text-sm font-medium">Cantidad *</label>
+                <p-inputNumber formControlName="quantity" [min]="1" [showButtons]="true" />
+            </div>
+        </div>
+
+        <div class="flex flex-col gap-1">
+            <label class="text-sm font-medium">Razón / Descripción</label>
+            <input pInputText formControlName="reason" placeholder="Ej: Compra a proveedor, ajuste de inventario..." />
+        </div>
+
+    </form>
+
+    <ng-template pTemplate="footer">
+        <p-button label="Cancelar" [text]="true" severity="secondary" (onClick)="showDialog.set(false)" />
+        <p-button label="Registrar" [loading]="dialogLoading()" [disabled]="form.invalid" (onClick)="saveMovement()" />
+    </ng-template>
+</p-dialog>

@@ -1,0 +1,74 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: pos_db_prod
+    restart: always
+
+    env_file:
+    - .env
+
+    environment:
+      POSTGRES_USER:     ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB:       ${DB_NAME}
+    volumes:
+      - postgres_data_prod:/var/lib/postgresql/data
+    networks:
+      - pos_net
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER} -d ${DB_NAME}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./pos-api
+      dockerfile: Dockerfile
+      target: production
+    container_name: pos_api_prod
+    restart: always
+
+    env_file:
+    - .env
+    
+    environment:
+      NODE_ENV:             production
+      PORT:                 3000
+      DB_HOST:              postgres
+      DB_PORT:              5432
+      DB_USER:              ${DB_USER}
+      DB_PASSWORD:          ${DB_PASSWORD}
+      DB_NAME:              ${DB_NAME}
+      JWT_SECRET:           ${JWT_SECRET}
+      JWT_EXPIRES_IN:       ${JWT_EXPIRES_IN}
+      JWT_REFRESH_SECRET:   ${JWT_REFRESH_SECRET}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN}
+    ports:
+      - '3000:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - pos_net
+
+  web:
+    build:
+      context: ./pos-web
+      dockerfile: Dockerfile
+      target: production
+    container_name: pos_web_prod
+    restart: always
+    ports:
+      - '80:80'
+    depends_on:
+      - api
+    networks:
+      - pos_net
+
+volumes:
+  postgres_data_prod:
+
+networks:
+  pos_net:
+    driver: bridge

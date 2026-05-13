@@ -1,0 +1,35 @@
+# dependencies
+/node_modules
+
+# build
+/dist
+
+# env
+.env
+.env.*
+!.env.example
+
+# logs
+logs
+*.log
+
+# tests
+/coverage
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Nest
+*.tsbuildinfo
+
+# uploads temporales
+/uploads
+/temp
+
+# Docker
+docker-data/

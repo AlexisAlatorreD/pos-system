@@ -1,0 +1,245 @@
+<p-toast />
+<p-confirmDialog />
+
+<div class="p-4">
+
+  <!-- Cabecera -->
+  <div class="flex items-center justify-between mb-4">
+    <div>
+      <h2 class="text-2xl font-medium text-gray-800">Productos</h2>
+      <p class="text-sm text-gray-500 mt-1">{{ total() }} productos registrados</p>
+    </div>
+    <div class="flex gap-2">
+      <p-button
+        label="Nueva categoría"
+        icon="pi pi-tag"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="showCategoryDialog.set(true)" />
+      <p-button
+        label="Nuevo producto"
+        icon="pi pi-plus"
+        (onClick)="openCreate()" />
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <div class="flex flex-wrap gap-3 mb-4">
+    <span class="p-input-icon-left flex-1 min-w-48">
+      <i class="pi pi-search"></i>
+      <input
+        pInputText
+        placeholder="Buscar por nombre o barcode..."
+        [value]="searchTerm"
+        (input)="onSearch($any($event.target).value)"
+        class="w-full" />
+    </span>
+
+    <p-select
+      [options]="categoryFilterOptions"
+      [(ngModel)]="selectedCategory"
+      (onChange)="loadProducts()"
+      [style]="{ width: '200px' }" />
+
+    <p-button
+      [label]="showLowStock ? 'Stock bajo activo' : 'Stock bajo'"
+      icon="pi pi-exclamation-triangle"
+      [severity]="showLowStock ? 'warn' : 'secondary'"
+      [outlined]="!showLowStock"
+      (onClick)="showLowStock = !showLowStock; loadProducts()" />
+  </div>
+
+  <!-- Tabla -->
+  <p-table
+    [value]="products()"
+    [loading]="loading()"
+    [paginator]="true"
+    [rows]="limit"
+    [totalRecords]="total()"
+    [lazy]="true"
+    (onLazyLoad)="onPageChange($event)"
+    [rowsPerPageOptions]="[10, 25, 50]"
+    styleClass="p-datatable-sm p-datatable-striped"
+    responsiveLayout="scroll">
+
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Producto</th>
+        <th>Barcode</th>
+        <th>Categoría</th>
+        <th class="text-right">Precio</th>
+        <th class="text-center">Stock</th>
+        <th>Estado</th>
+        <th class="w-28">Acciones</th>
+      </tr>
+    </ng-template>
+
+    <ng-template pTemplate="body" let-product>
+      <tr>
+        <td>
+          <div class="font-medium text-gray-800">{{ product.name }}</div>
+          @if (product.description) {
+            <div class="text-xs text-gray-400 truncate max-w-48">
+              {{ product.description }}
+            </div>
+          }
+        </td>
+        <td class="font-mono text-sm text-gray-500">
+          {{ product.barcode || '—' }}
+        </td>
+        <td>
+          <p-tag
+            [value]="product.category?.name"
+            severity="info" />
+        </td>
+        <td class="text-right font-medium">
+          {{ product.price | currency: 'MXN' : 'symbol-narrow' }}
+        </td>
+        <td class="text-center">
+          <p-tag
+            [value]="product.stock.toString()"
+            [severity]="getStockSeverity(product.stock)" />
+        </td>
+        <td>
+          <p-tag
+            [value]="product.isActive ? 'Activo' : 'Inactivo'"
+            [severity]="product.isActive ? 'success' : 'secondary'" />
+        </td>
+        <td>
+          <div class="flex gap-1">
+            <p-button
+              icon="pi pi-pencil"
+              [text]="true"
+              size="small"
+              severity="info"
+              (onClick)="openEdit(product)"
+              pTooltip="Editar" />
+            <p-button
+              icon="pi pi-trash"
+              [text]="true"
+              size="small"
+              severity="danger"
+              (onClick)="confirmDelete(product)"
+              pTooltip="Eliminar" />
+          </div>
+        </td>
+      </tr>
+    </ng-template>
+
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="7" class="text-center text-gray-400 py-8">
+          No se encontraron productos
+        </td>
+      </tr>
+    </ng-template>
+
+  </p-table>
+</div>
+
+<!-- Modal producto -->
+<p-dialog
+  [header]="editingProduct() ? 'Editar producto' : 'Nuevo producto'"
+  [(visible)]="showDialog"
+  [modal]="true"
+  [style]="{ width: '540px' }"
+  [draggable]="false">
+
+  <form [formGroup]="form" class="flex flex-col gap-4 pt-2">
+
+    <div class="grid grid-cols-2 gap-4">
+      <div class="flex flex-col gap-1 col-span-2">
+        <label class="text-sm font-medium">Nombre *</label>
+        <input pInputText formControlName="name" placeholder="Nombre del producto" />
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label class="text-sm font-medium">Código de barras</label>
+        <input pInputText formControlName="barcode" placeholder="7501055300227" />
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label class="text-sm font-medium">Categoría *</label>
+        <p-select
+          formControlName="categoryId"
+          [options]="categoryOptions"
+          placeholder="Seleccionar"
+          class="w-full" />
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label class="text-sm font-medium">Precio *</label>
+        <p-inputNumber
+          formControlName="price"
+          mode="currency"
+          currency="MXN"
+          locale="es-MX"
+          [minFractionDigits]="2" />
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label class="text-sm font-medium">Stock inicial</label>
+        <p-inputNumber
+          formControlName="stock"
+          [min]="0"
+          placeholder="0" />
+      </div>
+
+      <div class="flex flex-col gap-1 col-span-2">
+        <label class="text-sm font-medium">Descripción</label>
+        <input pInputText formControlName="description" placeholder="Descripción opcional" />
+      </div>
+
+      <div class="flex flex-col gap-1 col-span-2">
+        <label class="text-sm font-medium">URL de imagen</label>
+        <input pInputText formControlName="imageUrl" placeholder="https://..." />
+      </div>
+    </div>
+
+  </form>
+
+  <ng-template pTemplate="footer">
+    <p-button
+      label="Cancelar"
+      [text]="true"
+      severity="secondary"
+      (onClick)="showDialog.set(false)" />
+    <p-button
+      [label]="editingProduct() ? 'Actualizar' : 'Crear'"
+      [loading]="dialogLoading()"
+      [disabled]="form.invalid"
+      (onClick)="saveProduct()" />
+  </ng-template>
+</p-dialog>
+
+<!-- Modal categoría -->
+<p-dialog
+  header="Nueva categoría"
+  [(visible)]="showCategoryDialog"
+  [modal]="true"
+  [style]="{ width: '400px' }"
+  [draggable]="false">
+
+  <form [formGroup]="categoryForm" class="flex flex-col gap-4 pt-2">
+    <div class="flex flex-col gap-1">
+      <label class="text-sm font-medium">Nombre *</label>
+      <input pInputText formControlName="name" placeholder="Ej: Bebidas" />
+    </div>
+    <div class="flex flex-col gap-1">
+      <label class="text-sm font-medium">Descripción</label>
+      <input pInputText formControlName="description" placeholder="Opcional" />
+    </div>
+  </form>
+
+  <ng-template pTemplate="footer">
+    <p-button
+      label="Cancelar"
+      [text]="true"
+      severity="secondary"
+      (onClick)="showCategoryDialog.set(false)" />
+    <p-button
+      label="Crear categoría"
+      [disabled]="categoryForm.invalid"
+      (onClick)="saveCategory()" />
+  </ng-template>
+</p-dialog>

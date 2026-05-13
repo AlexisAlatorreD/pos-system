@@ -1,0 +1,249 @@
+<p-toast />
+
+<div class="min-h-screen bg-gray-50">
+
+  <!-- Topbar -->
+  <header class="bg-white border-b border-gray-100 px-6 py-3
+                 flex items-center justify-between sticky top-0 z-10">
+    <div class="flex items-center gap-3">
+      <i class="pi pi-shopping-cart text-xl text-indigo-500"></i>
+      <span class="font-semibold text-gray-800">POS System</span>
+    </div>
+    <div class="flex items-center gap-3">
+      <span class="text-sm text-gray-500">
+        {{ authService.currentUser()?.name }}
+      </span>
+      <p-button
+        label="Cerrar sesión"
+        icon="pi pi-sign-out"
+        severity="secondary"
+        size="small"
+        [text]="true"
+        (onClick)="authService.logout()" />
+    </div>
+  </header>
+
+  <div class="p-6 max-w-7xl mx-auto">
+
+    <!-- Título -->
+    <div class="mb-6">
+      <h1 class="text-2xl font-semibold text-gray-900">Dashboard</h1>
+      <p class="text-sm text-gray-400 mt-0.5">
+        Resumen de operaciones del sistema
+      </p>
+    </div>
+
+    @if (loading()) {
+      <div class="flex items-center justify-center h-64">
+        <i class="pi pi-spin pi-spinner text-4xl text-indigo-400"></i>
+      </div>
+    }
+
+    @if (!loading() && metrics()) {
+
+      <!-- Métricas cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+
+        <div class="bg-white rounded-xl border border-gray-100 p-5">
+          <div class="flex items-center justify-between mb-3">
+            <p class="text-sm text-gray-500">Ventas hoy</p>
+            <div class="w-8 h-8 bg-indigo-50 rounded-lg flex items-center justify-center">
+              <i class="pi pi-shopping-bag text-indigo-500 text-sm"></i>
+            </div>
+          </div>
+          <p class="text-3xl font-bold text-gray-900">
+            {{ metrics()!.daily.sales }}
+          </p>
+          <p class="text-xs text-gray-400 mt-1">ventas registradas</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-gray-100 p-5">
+          <div class="flex items-center justify-between mb-3">
+            <p class="text-sm text-gray-500">Ingresos hoy</p>
+            <div class="w-8 h-8 bg-green-50 rounded-lg flex items-center justify-center">
+              <i class="pi pi-dollar text-green-500 text-sm"></i>
+            </div>
+          </div>
+          <p class="text-3xl font-bold text-gray-900">
+            {{ metrics()!.daily.revenue | currency:'MXN':'symbol-narrow':'1.0-0' }}
+          </p>
+          <p class="text-xs text-gray-400 mt-1">facturado hoy</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-gray-100 p-5">
+          <div class="flex items-center justify-between mb-3">
+            <p class="text-sm text-gray-500">Ingresos del mes</p>
+            <div class="w-8 h-8 bg-blue-50 rounded-lg flex items-center justify-center">
+              <i class="pi pi-chart-line text-blue-500 text-sm"></i>
+            </div>
+          </div>
+          <p class="text-3xl font-bold text-gray-900">
+            {{ metrics()!.monthly.revenue | currency:'MXN':'symbol-narrow':'1.0-0' }}
+          </p>
+          <p class="text-xs text-gray-400 mt-1">
+            {{ metrics()!.monthly.sales }} ventas este mes
+          </p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-gray-100 p-5"
+             [class.border-amber-200]="metrics()!.lowStockProducts > 0"
+             [class.bg-amber-50]="metrics()!.lowStockProducts > 0">
+          <div class="flex items-center justify-between mb-3">
+            <p class="text-sm"
+               [class.text-amber-600]="metrics()!.lowStockProducts > 0"
+               [class.text-gray-500]="!metrics()!.lowStockProducts">
+              Stock bajo
+            </p>
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center"
+                 [class.bg-amber-100]="metrics()!.lowStockProducts > 0"
+                 [class.bg-gray-50]="!metrics()!.lowStockProducts">
+              <i class="pi pi-exclamation-triangle text-sm"
+                 [class.text-amber-500]="metrics()!.lowStockProducts > 0"
+                 [class.text-gray-400]="!metrics()!.lowStockProducts"></i>
+            </div>
+          </div>
+          <p class="text-3xl font-bold"
+             [class.text-amber-700]="metrics()!.lowStockProducts > 0"
+             [class.text-gray-900]="!metrics()!.lowStockProducts">
+            {{ metrics()!.lowStockProducts }}
+          </p>
+          <p class="text-xs mt-1"
+             [class.text-amber-500]="metrics()!.lowStockProducts > 0"
+             [class.text-gray-400]="!metrics()!.lowStockProducts">
+            productos con stock ≤ 10
+          </p>
+        </div>
+      </div>
+
+      <!-- Gráficas fila 1 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+
+        <!-- Ingresos últimos 7 días -->
+        <div class="bg-white rounded-xl border border-gray-100 p-5 lg:col-span-2">
+          <h3 class="font-medium text-gray-800 mb-4">
+            Ingresos — últimos 7 días
+          </h3>
+          <canvas #revenueChart height="120"></canvas>
+        </div>
+
+        <!-- Doughnut top 5 -->
+        <div class="bg-white rounded-xl border border-gray-100 p-5">
+          <h3 class="font-medium text-gray-800 mb-4">
+            Top 5 productos
+          </h3>
+          @if (topProducts().length > 0) {
+            <canvas #topChart height="180"></canvas>
+          } @else {
+            <div class="flex items-center justify-center h-40 text-gray-300">
+              <p class="text-sm">Sin ventas registradas</p>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Gráficas fila 2 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+
+        <!-- Ventas por hora -->
+        <div class="bg-white rounded-xl border border-gray-100 p-5">
+          <h3 class="font-medium text-gray-800 mb-4">
+            Ventas por hora hoy
+          </h3>
+          <canvas #hourChart height="160"></canvas>
+        </div>
+
+        <!-- Top 10 tabla -->
+        <div class="bg-white rounded-xl border border-gray-100 p-5 lg:col-span-2">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-medium text-gray-800">Productos más vendidos</h3>
+            <a routerLink="/reports"
+               class="text-xs text-indigo-500 hover:underline">
+              Ver reporte completo →
+            </a>
+          </div>
+
+          @if (topProducts().length === 0) {
+            <div class="text-center text-gray-300 py-8">
+              <p class="text-sm">Sin ventas registradas aún</p>
+            </div>
+          }
+
+          <div class="space-y-2">
+            @for (product of topProducts().slice(0, 8); track product.id; let i = $index) {
+              <div class="flex items-center gap-3">
+                <span class="w-6 h-6 rounded-full bg-gray-100 text-gray-500
+                             text-xs font-medium flex items-center justify-center flex-shrink-0">
+                  {{ i + 1 }}
+                </span>
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-medium text-gray-700 truncate">
+                    {{ product.name }}
+                  </p>
+                  <div class="w-full bg-gray-100 rounded-full h-1.5 mt-1">
+                    <div
+                      class="bg-indigo-400 h-1.5 rounded-full"
+                      [style.width.%]="(product.totalQuantity / topProducts()[0].totalQuantity) * 100">
+                    </div>
+                  </div>
+                </div>
+                <span class="text-sm text-gray-500 flex-shrink-0">
+                  {{ product.totalQuantity }} uds
+                </span>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Stock bajo y accesos rápidos -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+        <!-- Alertas stock bajo -->
+        <div class="bg-white rounded-xl border border-gray-100 p-5">
+          <h3 class="font-medium text-gray-800 mb-3">Alertas de stock</h3>
+          @if (lowStock().length === 0) {
+            <div class="text-center text-gray-300 py-6">
+              <i class="pi pi-check-circle text-3xl text-green-300 mb-2 block"></i>
+              <p class="text-sm">Todos los productos con stock OK</p>
+            </div>
+          }
+          <div class="space-y-2">
+            @for (product of lowStock(); track product.id) {
+              <div class="flex items-center justify-between py-2
+                          border-b border-gray-50 last:border-0">
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-medium text-gray-700 truncate">
+                    {{ product.name }}
+                  </p>
+                  <p class="text-xs text-gray-400">{{ product.category?.name }}</p>
+                </div>
+                <p-tag
+                  [value]="product.stock === 0 ? 'Sin stock' : product.stock + ' uds'"
+                  [severity]="getStockSeverity(product.stock)" />
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Accesos rápidos -->
+        <div class="lg:col-span-2">
+          <h3 class="font-medium text-gray-800 mb-3">Accesos rápidos</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+
+            @for (link of navLinks; track link.path) {
+              <a [routerLink]="link.path"
+                 class="bg-white rounded-xl border border-gray-100 p-4
+                        hover:shadow-md hover:border-indigo-100
+                        transition-all cursor-pointer block">
+                <i [class]="link.icon + ' text-2xl mb-2 block ' + link.color"></i>
+                <p class="font-medium text-gray-800 text-sm">{{ link.label }}</p>
+                <p class="text-xs text-gray-400 mt-0.5">{{ link.desc }}</p>
+              </a>
+            }
+
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+</div>

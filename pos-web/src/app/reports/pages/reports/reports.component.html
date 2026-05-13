@@ -1,0 +1,231 @@
+<p-toast />
+
+<div class="p-4">
+    <div class="mb-5">
+        <h2 class="text-2xl font-medium text-gray-800">Reportes</h2>
+        <p class="text-sm text-gray-500 mt-1">Genera y exporta reportes del sistema</p>
+    </div>
+
+    <!-- Filtros de fecha globales -->
+    <div class="bg-white rounded-xl border border-gray-100 p-4 mb-5
+              flex flex-wrap items-end gap-4">
+        <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium text-gray-500 uppercase tracking-wide">Desde</label>
+            <input type="date" [(ngModel)]="dateFrom" class="border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium text-gray-500 uppercase tracking-wide">Hasta</label>
+            <input type="date" [(ngModel)]="dateTo" class="border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <p class="text-xs text-gray-400">
+            Aplica a ventas y top productos. Inventario siempre es actual.
+        </p>
+    </div>
+
+    <p-tabs [(value)]="activeTab">
+
+        <p-tablist>
+            <p-tab [value]="0">Ventas</p-tab>
+            <p-tab [value]="1">Top Productos</p-tab>
+            <p-tab [value]="2">Inventario actual</p-tab>
+        </p-tablist>
+        <p-tabpanels>
+            <p-tabpanel [value]="0">
+                <div class="flex gap-2 mb-4">
+                    <p-button label="Generar reporte" icon="pi pi-refresh" [loading]="loading()"
+                        (onClick)="loadSalesReport()" />
+                    <p-button label="Exportar Excel" icon="pi pi-file-excel" severity="success" [outlined]="true"
+                        (onClick)="exportExcel('sales')" [disabled]="!salesReport()" />
+                    <p-button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" [outlined]="true"
+                        (onClick)="exportPdf('sales')" [disabled]="!salesReport()" />
+                </div>
+
+                @if (salesReport()) {
+                <!-- Resumen -->
+                <div class="grid grid-cols-3 gap-4 mb-4">
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="text-sm text-indigo-600">Total ventas</p>
+                        <p class="text-2xl font-bold text-indigo-800">
+                            {{ salesReport().summary.totalSales }}
+                        </p>
+                    </div>
+                    <div class="bg-green-50 rounded-xl p-4">
+                        <p class="text-sm text-green-600">Ingresos totales</p>
+                        <p class="text-2xl font-bold text-green-800">
+                            {{ salesReport().summary.totalRevenue | currency:'MXN':'symbol-narrow' }}
+                        </p>
+                    </div>
+                    <div class="bg-amber-50 rounded-xl p-4">
+                        <p class="text-sm text-amber-600">IVA total</p>
+                        <p class="text-2xl font-bold text-amber-800">
+                            {{ salesReport().summary.totalTax | currency:'MXN':'symbol-narrow' }}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Tabla -->
+                <p-table [value]="salesReport().sales" styleClass="p-datatable-sm p-datatable-striped"
+                    [paginator]="true" [rows]="15" responsiveLayout="scroll">
+                    <ng-template pTemplate="header">
+                        <tr>
+                            <th>Folio</th>
+                            <th>Fecha</th>
+                            <th>Cliente</th>
+                            <th>Cajero</th>
+                            <th class="text-right">Subtotal</th>
+                            <th class="text-right">IVA</th>
+                            <th class="text-right">Total</th>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="body" let-sale>
+                        <tr>
+                            <td class="font-mono text-xs text-gray-500">
+                                #{{ sale.id.slice(0,8).toUpperCase() }}
+                            </td>
+                            <td class="text-sm text-gray-500">
+                                {{ sale.createdAt | date:'dd/MM/yyyy HH:mm' }}
+                            </td>
+                            <td>{{ sale.customer?.name || '— Público general —' }}</td>
+                            <td class="text-sm text-gray-500">{{ sale.user?.name }}</td>
+                            <td class="text-right">{{ sale.subtotal | currency:'MXN':'symbol-narrow' }}</td>
+                            <td class="text-right text-gray-400">{{ sale.tax | currency:'MXN':'symbol-narrow' }}</td>
+                            <td class="text-right font-semibold">{{ sale.total | currency:'MXN':'symbol-narrow' }}</td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+                }
+
+                @if (!salesReport() && !loading()) {
+                <div class="text-center text-gray-300 py-16">
+                    <i class="pi pi-chart-bar text-5xl mb-3 block"></i>
+                    <p>Haz clic en <strong>Generar reporte</strong> para ver los datos</p>
+                </div>
+                }
+            </p-tabpanel>
+            <p-tabpanel [value]="1">
+                <div class="flex gap-2 mb-4">
+                    <p-button label="Generar reporte" icon="pi pi-refresh" [loading]="loading()"
+                        (onClick)="loadTopReport()" />
+                    <p-button label="Exportar Excel" icon="pi pi-file-excel" severity="success" [outlined]="true"
+                        (onClick)="exportExcel('top-products')" [disabled]="!topReport().length" />
+                </div>
+
+                @if (topReport().length > 0) {
+                <p-table [value]="topReport()" styleClass="p-datatable-sm p-datatable-striped" [paginator]="true"
+                    [rows]="15" responsiveLayout="scroll">
+                    <ng-template pTemplate="header">
+                        <tr>
+                            <th>#</th>
+                            <th>Producto</th>
+                            <th>Categoría</th>
+                            <th class="text-right">Precio</th>
+                            <th class="text-right">Unidades vendidas</th>
+                            <th class="text-right">Ingresos</th>
+                            <th class="text-center">Stock actual</th>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="body" let-p let-i="rowIndex">
+                        <tr>
+                            <td class="text-gray-400 text-sm">{{ i + 1 }}</td>
+                            <td class="font-medium">{{ p.name }}</td>
+                            <td><p-tag [value]="p.category" severity="info" /></td>
+                            <td class="text-right">{{ p.price | currency:'MXN':'symbol-narrow' }}</td>
+                            <td class="text-right font-semibold">{{ p.totalSold }}</td>
+                            <td class="text-right text-green-600 font-medium">
+                                {{ p.totalRevenue | currency:'MXN':'symbol-narrow' }}
+                            </td>
+                            <td class="text-center">
+                                <p-tag [value]="p.currentStock.toString()"
+                                    [severity]="getStockSeverity(p.currentStock)" />
+                            </td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+                }
+
+                @if (!topReport().length && !loading()) {
+                <div class="text-center text-gray-300 py-16">
+                    <i class="pi pi-star text-5xl mb-3 block"></i>
+                    <p>Genera el reporte para ver los productos más vendidos</p>
+                </div>
+                }
+            </p-tabpanel>
+            <p-tabpanel [value]="2">
+                <div class="flex gap-2 mb-4">
+                    <p-button label="Generar reporte" icon="pi pi-refresh" [loading]="loading()"
+                        (onClick)="loadInventoryReport()" />
+                    <p-button label="Exportar Excel" icon="pi pi-file-excel" severity="success" [outlined]="true"
+                        (onClick)="exportExcel('inventory')" [disabled]="!inventoryReport()" />
+                    <p-button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" [outlined]="true"
+                        (onClick)="exportPdf('inventory')" [disabled]="!inventoryReport()" />
+                </div>
+
+                @if (inventoryReport()) {
+                <!-- Resumen -->
+                <div class="grid grid-cols-4 gap-4 mb-4">
+                    <div class="bg-gray-50 rounded-xl p-4">
+                        <p class="text-sm text-gray-500">Total productos</p>
+                        <p class="text-2xl font-bold text-gray-800">
+                            {{ inventoryReport().summary.totalProducts }}
+                        </p>
+                    </div>
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="text-sm text-indigo-600">Valor inventario</p>
+                        <p class="text-2xl font-bold text-indigo-800">
+                            {{ inventoryReport().summary.totalValue | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                        </p>
+                    </div>
+                    <div class="bg-amber-50 rounded-xl p-4">
+                        <p class="text-sm text-amber-600">Stock bajo</p>
+                        <p class="text-2xl font-bold text-amber-800">
+                            {{ inventoryReport().summary.lowStockCount }}
+                        </p>
+                    </div>
+                    <div class="bg-red-50 rounded-xl p-4">
+                        <p class="text-sm text-red-500">Sin stock</p>
+                        <p class="text-2xl font-bold text-red-700">
+                            {{ inventoryReport().summary.outOfStockCount }}
+                        </p>
+                    </div>
+                </div>
+
+                <p-table [value]="inventoryReport().products" styleClass="p-datatable-sm p-datatable-striped"
+                    [paginator]="true" [rows]="15" responsiveLayout="scroll">
+                    <ng-template pTemplate="header">
+                        <tr>
+                            <th>Producto</th>
+                            <th>Categoría</th>
+                            <th class="text-right">Precio</th>
+                            <th class="text-center">Stock</th>
+                            <th class="text-right">Valor</th>
+                            <th class="text-center">Estado</th>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="body" let-p>
+                        <tr>
+                            <td class="font-medium">{{ p.name }}</td>
+                            <td><p-tag [value]="p.category?.name" severity="info" /></td>
+                            <td class="text-right">{{ p.price | currency:'MXN':'symbol-narrow' }}</td>
+                            <td class="text-center font-semibold">{{ p.stock }}</td>
+                            <td class="text-right text-gray-600">
+                                {{ (p.price * p.stock) | currency:'MXN':'symbol-narrow' }}
+                            </td>
+                            <td class="text-center">
+                                <p-tag [value]="p.stock === 0 ? 'Sin stock' : p.stock <= 10 ? 'Stock bajo' : 'OK'"
+                                    [severity]="getStockSeverity(p.stock)" />
+                            </td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+                }
+
+                @if (!inventoryReport() && !loading()) {
+                <div class="text-center text-gray-300 py-16">
+                    <i class="pi pi-warehouse text-5xl mb-3 block"></i>
+                    <p>Genera el reporte para ver el inventario actual</p>
+                </div>
+                }
+            </p-tabpanel>
+        </p-tabpanels>
+    </p-tabs>
+</div>
